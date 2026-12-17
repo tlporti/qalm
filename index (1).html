@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Post QA board</title>
+<meta name="claude:search" content="A production board for social media posts that follows each request from collecting client assets, through production and final quality checks, to publishing. Cards move across stage columns on their own, and the final check is a grid of tappable squares that light up as passed, not needed or flagged, with sections that clear like levels in a game. Works like a kanban board combined with a QA checklist.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#070f26);--ink:light-dark(#0b1f4b,#e9edf8);--mut:light-dark(#56617f,#9ba7c7);--pan:light-dark(#eef1f8,#0e1a3c);--card:light-dark(#fff,#142352);--line:light-dark(#d6dcea,#28376c);--band:light-dark(#0b1f4b,#0c1a42);--acc:light-dark(#e0115f,#ff5592);--pass:light-dark(#1d3fd0,#8aa3ff);--onpass:light-dark(#fff,#071233);--soft:light-dark(#e6ebff,#1b2c66);--rose:light-dark(#fde7ef,#3a0f24)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;font-size:15px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.blue{background:var(--pass);border-color:var(--pass);color:var(--onpass)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn svg,.pill svg{width:16px;height:16px;flex:none}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:13px;line-height:1.5;padding:1px 8px;border-radius:99px;background:var(--soft);font-weight:500;vertical-align:1px;white-space:nowrap}
+.pill.o{background:transparent;border:1px solid var(--line)}
+.pill.r{background:var(--acc);color:#fff}
+.pill.must{background:var(--ink);color:var(--bg);font-weight:700}
+.pill.spot{background:transparent;border:1px dashed var(--acc);color:var(--acc);font-weight:700}
+.pill.okp{background:var(--pass);color:var(--onpass);font-weight:700}
+.sm{font-size:14px;color:var(--mut)}
+.bar{height:6px;border-radius:9px;background:var(--pan);overflow:hidden}.bar i{display:block;height:100%;background:var(--pass);border-radius:9px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#fff;padding-top:28px;padding-bottom:22px}
+header h1{font-size:clamp(32px,4.4vw,46px)}
+.sub{color:#c3cdee;margin:6px 0 20px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin-bottom:18px}
+.stat{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:12px 14px;text-align:left;color:#fff;min-height:44px}
+.stat:hover{background:rgba(255,255,255,.13)}
+.stat b{display:block;font:800 34px/1 "Red Hat Display",sans-serif;margin-bottom:4px}
+.stat span{font-size:14px;color:#c3cdee}
+.stat.fl b{color:#ff7aa9}
+.stat.on{background:#fff;color:#0b1f4b}.stat.on span{color:#0b1f4b}.stat.on b{color:#e0115f}
+.tools{display:flex;flex-wrap:wrap;gap:10px}
+.tools input,.tools select{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#fff;padding:0 12px;font-size:16px}
+.tools input{flex:1 1 220px}.tools input::placeholder{color:#aab6dd}
+.tools select option{color:#0b1f4b;background:#fff}
+.mode{font-size:14px;color:#c3cdee;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.mode:empty{display:none}
+.mode .btn{min-height:36px;font-size:14px}
+</style>
+<header class="band">
+  <h1>Post QA board</h1>
+  <p class="sub">Short-form video and static graphics, from client request to published.</p>
+  <div class="stats" id="stats"></div>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search posts" aria-label="Search posts">
+    <select id="ft" aria-label="Filter by post type"><option value="">All types</option><option value="short">Short-form video</option><option value="graphic">Graphic (Static Image)</option></select>
+    <button class="btn pri" data-a="new">+ New request</button>
+  </div>
+  <p class="mode" id="mode"></p>
+</header>
+
+<style>
+main{padding-top:20px;padding-bottom:36px}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(262px,1fr);gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px}
+.col{background:var(--pan);border-radius:14px;padding:12px;scroll-snap-align:start;min-height:260px;display:flex;flex-direction:column;gap:10px}
+.col h2{font-size:17px;display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:2px 4px 0}
+.col h2 small{font:700 15px "Red Hat Text",sans-serif;color:var(--mut)}
+.col .hint{font-size:13px;color:var(--mut);padding:0 4px;margin:-6px 0 2px}
+.col .none{font-size:14px;color:var(--mut);padding:18px 4px;text-align:center;border:1px dashed var(--line);border-radius:10px}
+.pc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;cursor:pointer}
+.pc:hover{border-color:var(--pass)}
+.pc.fl{border:2px solid var(--acc)}
+.pc h3{font:700 16px/1.3 "Red Hat Text",sans-serif}
+.meta{display:flex;flex-wrap:wrap;gap:6px}
+.pc .btn{align-self:flex-start}
+.mtiles{display:grid;grid-template-columns:repeat(auto-fill,10px);gap:3px}
+.mtiles i{width:10px;height:10px;border-radius:3px;background:var(--pan);border:1px solid var(--line)}
+.mtiles i.pass{background:var(--pass);border-color:var(--pass)}.mtiles i.na{background:var(--line)}.mtiles i.flag{background:var(--acc);border-color:var(--acc)}
+.emptyst{background:var(--pan);border-radius:16px;padding:clamp(20px,4vw,40px);margin-bottom:18px;display:grid;gap:12px;justify-items:start}
+.emptyst h2{font-size:clamp(24px,3vw,32px)}
+.emptyst p{margin:0;max-width:60ch}
+.emptyst .row{display:flex;flex-wrap:wrap;gap:10px}
+</style>
+<main class="band">
+  <div class="emptyst" id="empty" hidden>
+    <h2>No requests on the board yet</h2>
+    <p>Add a request when a client brief comes in. Tick off client assets as they arrive, confirm and send it to <b>production</b>, then <b>submit it for QA</b> when the video or graphic is ready for review.</p>
+    <div class="row"><button class="btn pri" data-a="new">+ New request</button><button class="btn" data-a="examples">Add 4 example posts</button></div>
+  </div>
+  <div class="board" id="board" aria-label="Posts by stage"><div class="col"><h2>Loading the board…</h2></div></div>
+</main>
+
+<style>
+.how{background:var(--pan);padding-top:32px;padding-bottom:40px}
+.how h2{font-size:clamp(24px,3vw,30px);margin-bottom:16px}
+.hg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+.hg div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.hg h3{font-size:18px;margin:8px 0 6px}
+.hg p{margin:0;font-size:15px;color:var(--mut)}
+kbd{font:700 12px "Red Hat Text",sans-serif;border:1px solid currentColor;border-radius:6px;padding:1px 6px;opacity:.85}
+</style>
+<section class="how band" aria-labelledby="howh">
+  <h2 id="howh">Fewer clicks, same standard</h2>
+  <div class="hg">
+    <div><span class="pill o">Tap the squares</span><h3>Pick a mode, then tap</h3><p>Choose Pass, Not needed or Flag, then tap the squares it applies to. Tap a square again to undo. Sections light up as you clear them, and every result is stamped with who checked it and when.</p></div>
+    <div><span class="pill must">Must</span><h3>Always checked one by one</h3><p>Final exports, card accuracy, domains, licensing and client approval. Mistakes here are the ones that go public, so these can never be cleared in bulk.</p></div>
+    <div><span class="pill spot">Spot</span><h3>Random spot checks</h3><p>Each post picks one or two other squares per section at random. Nobody knows in advance which ones, so every item has to be ready.</p></div>
+    <div><span class="pill okp">Clear the rest</span><h3>Finish a section in one tap</h3><p>Once the Must and Spot squares in a section are done, the rest pass together. The report lists what was checked one by one, what passed as a group and what was marked not needed.</p></div>
+  </div>
+</section>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(5,12,35,.5);z-index:10}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(640px,100%);background:var(--bg);z-index:11;display:flex;flex-direction:column;border-left:1px solid var(--line);box-shadow:-24px 0 48px rgba(0,0,0,.25)}
+.dh{padding:14px 16px 0;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--line)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nm{flex:1;font:700 22px "Red Hat Display",sans-serif;border:1px solid transparent;border-radius:8px;padding:4px 8px;background:transparent;min-height:44px;margin-left:-8px}
+.nm:hover,.nm:focus{border-color:var(--line)}
+.ib{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;flex:none;padding:0}
+.ib svg{width:18px;height:18px}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:4px}
+.tab{min-height:46px;padding:0 12px;border:0;background:none;border-bottom:3px solid transparent;font-weight:700;color:var(--mut);white-space:nowrap}
+.tab[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+.dbody{flex:1;overflow-y:auto;padding:18px 16px 0}
+.dbody>:last-child{margin-bottom:28px}
+.dbody h3{font-size:18px}
+.fld{display:block;font-weight:700;margin-bottom:6px}
+textarea,.txt{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;font-size:16px;resize:vertical}
+.sec{margin-top:22px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{display:flex;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.chip.on{background:var(--soft);border-color:var(--pass)}
+.cb{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px 0 8px;border:0;background:none;font-weight:500;text-align:left}
+.dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:var(--onpass);flex:none}
+.chip.on .dot{background:var(--pass);border-color:var(--pass)}
+.dot svg{width:14px;height:14px}
+.cx{width:44px;border:0;border-left:1px solid var(--line);background:none;color:var(--mut);display:grid;place-items:center}
+.cx svg{width:14px;height:14px}
+.readd{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}
+.mini{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;font-size:14px;font-weight:700;color:var(--mut)}
+.mini:hover{color:var(--ink);border-color:var(--ink)}
+.addrow{display:flex;gap:8px;margin-top:12px}
+.addrow .txt{flex:1;min-height:44px}
+.ask{margin-top:16px;padding:12px 14px;border-radius:12px;background:var(--rose);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.ask.ok{background:var(--soft)}
+.ask p{margin:0;flex:1 1 220px}
+.next{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.del{margin-top:28px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gate{margin-top:22px;padding:16px;border-radius:14px;border:2px dashed var(--line);display:grid;gap:10px;justify-items:start}
+.gate p{margin:0}
+.brief{padding:14px 16px;border-radius:14px;background:var(--pan)}
+</style>
+
+<style>
+.score{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.big{font:800 34px/1 "Red Hat Display",sans-serif}
+.red{color:var(--acc);font-weight:700}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.badge svg{width:14px;height:14px}
+.badge.on{background:var(--pass);border-color:var(--pass);color:var(--onpass)}
+.brushes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--pan);padding:4px;border-radius:12px}
+.br{min-height:48px;border:0;border-radius:9px;background:none;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 6px;font-size:15px}
+.br[aria-checked=true]{background:var(--card);box-shadow:0 1px 5px rgba(0,0,0,.18)}
+.br kbd{opacity:.6}
+.sw{width:18px;height:18px;border-radius:5px;flex:none}
+.sw.pass{background:var(--pass)}.sw.flag{background:var(--acc)}
+.sw.na,.tile.na{background:repeating-linear-gradient(135deg,var(--pan) 0 6px,var(--card) 6px 12px)}
+.sw.na{border:1px dashed var(--mut)}
+.thint{font-size:14px;color:var(--mut);margin:8px 2px 16px}
+.tg{border:1px solid var(--line);border-radius:14px;margin-bottom:14px;overflow:hidden}
+.tg .gh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--pan);transition:background .3s,color .3s}
+.tg .gh small{display:block;font-size:14px;opacity:.8}
+.tg.clear .gh{background:var(--pass);color:var(--onpass)}
+.tg.just .gh{animation:glow .9s ease-out}
+@keyframes glow{0%{box-shadow:inset 0 0 0 0 rgba(255,255,255,.7)}40%{box-shadow:inset 0 0 0 40px rgba(255,255,255,.25)}100%{box-shadow:inset 0 0 0 0 rgba(255,255,255,0)}}
+.gwarn{font-size:13px;color:var(--mut);padding:0 12px 12px;margin:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;padding:12px}
+.tile{position:relative;aspect-ratio:1;border-radius:12px;border:2px solid var(--line);background:var(--card);display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:8px;text-align:left;transition:transform .12s,background .2s,border-color .2s}
+.tile:hover{transform:translateY(-2px);border-color:var(--pass)}
+.tile:active{transform:scale(.94)}
+.tile.must{border-color:var(--ink)}
+.tile.spot{border-style:dashed;border-color:var(--acc)}
+.tl{font-weight:700;font-size:14px;line-height:1.2}
+.tic{position:absolute;top:7px;right:7px;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center}
+.tic svg{width:15px;height:15px}
+.tb{position:absolute;top:8px;left:7px;font-size:13px;line-height:1;font-weight:700;padding:3px 6px;border-radius:6px;background:var(--ink);color:var(--bg)}
+.tb.sp{background:none;border:1px dashed var(--acc);color:var(--acc)}
+.tile.pass{background:var(--pass);border-color:var(--pass);color:var(--onpass);border-style:solid}
+.tile.flag{background:var(--acc);border-color:var(--acc);color:#fff;border-style:solid}
+.tile.na{color:var(--mut);border-style:dashed;border-color:var(--line)}
+.tile.pass .tic,.tile.flag .tic{border-color:currentColor}
+.tile.pass .tb,.tile.flag .tb{background:rgba(255,255,255,.22);color:inherit;border:0}
+.tile.na .tb{opacity:.6}
+.tile.sel{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink)}
+.tile.pop{animation:pop .42s cubic-bezier(.3,1.7,.5,1) both;animation-delay:var(--d,0ms)}
+@keyframes pop{0%{transform:scale(.78)}55%{transform:scale(1.1)}100%{transform:scale(1)}}
+.detail{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);margin:0 -16px;padding:12px 16px 16px;z-index:2;display:grid;gap:8px;box-shadow:0 -10px 20px light-dark(rgba(11,31,75,.06),rgba(0,0,0,.3))}
+.detail b{font-size:16px}
+.fnote{font-size:14px;color:var(--acc);font-weight:500}
+.frow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;background:var(--rose);margin-top:8px}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+.confetti i{position:absolute;top:-20px;width:10px;height:14px;border-radius:2px;animation:fall 1.5s cubic-bezier(.2,.6,.4,1) forwards}
+@keyframes fall{to{transform:translate(var(--x),105vh) rotate(var(--r));opacity:.9}}
+</style>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="Post details"></aside>
+
+<style>
+.modal{position:fixed;inset:0;z-index:30;background:rgba(5,12,35,.55);display:grid;place-items:center;padding:16px}
+.box{background:var(--bg);border-radius:16px;padding:22px;width:min(520px,100%);display:grid;gap:14px;max-height:100%;overflow-y:auto}
+.box h2{font-size:26px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0}
+.seg span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:52px;border:1px solid var(--line);border-radius:10px;font-weight:700;padding:6px 10px;cursor:pointer}
+.seg input:checked+span{border:2px solid var(--pass);background:var(--soft)}
+.seg input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:700;margin-bottom:6px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:500;z-index:40;max-width:calc(100% - 32px);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+</style>
+<div class="modal" id="dlg" hidden>
+  <form class="box" id="newForm" aria-labelledby="newh">
+    <h2 id="newh">New request</h2>
+    <div><label class="fld" for="nName">Post name</label><input class="txt" id="nName" autocomplete="off" placeholder="e.g. Deck tech: aggro list breakdown"></div>
+    <fieldset><legend>Type</legend><div class="seg">
+      <label><input type="radio" name="nType" id="nTypeS" value="short" checked><span>Short-form video</span></label>
+      <label><input type="radio" name="nType" id="nTypeG" value="graphic"><span>Graphic (Static Image)</span></label>
+    </div></fieldset>
+    <div><label class="fld" for="nNotes">What did the client ask for? <span class="sm">Optional</span></label><textarea id="nNotes" rows="3" placeholder="Paste the brief, links and references"></textarea></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-a="cancelnew">Cancel</button><button class="btn pri" type="submit">Create request</button></div>
+  </form>
+</div>
+
+<div class="modal" id="copyDlg" hidden>
+  <div class="box"><h2>Copy this text</h2><p class="sm" style="margin:0">Your browser blocked automatic copying. Select the text below and copy it.</p><textarea id="copyTxt" rows="10" readonly></textarea><div class="row" style="justify-content:flex-end"><button class="btn" data-a="closecopy">Done</button></div></div>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const I={
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  flag:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h2v18H5zM8 4h11l-3 4.5L19 13H8z"/></svg>',
+  dash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 12h12"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+};
+
+/* Checklists: [id, full wording, square label, must] */
+const T={
+  short:{label:'Short-form video',groups:[
+    ['Technical',[['v916','Final video 9:16','Final 9:16',1],['v169','Final video 16:9','Final 16:9',1],['ver','Correct version exported (file name/date matches latest approved)','Right version',1],['cover','Cover frame / thumbnail','Cover / thumb'],['hook','Hook lands in the first 2 seconds','Hook in 2s'],['caps','Captions proofread and synced','Captions'],['alev','Audio levels checked on phone speakers and headphones','Audio levels'],['watch','Watched start to finish on a phone','Phone watch'],['alic','Audio licensed / cleared','Audio license',1]]],
+    ['Cards & Branding',[['cards','Are cards accurately shown? (Front/Back)','Cards front/back',1],['csrc','Card art and text match the official source','Card source',1],['names','Names, dates and handles verified','Names & handles'],['dom','Are the domains correct for the decks? (If needed)','Deck domains',1],['links','Links / QR codes tested','Links / QR'],['disc','Required disclosures and rights confirmed','Disclosures'],['brand','Brand and legal check','Brand & legal']]],
+    ['Sign-off',[['int','Video reviewed internally','Internal review'],['client','Client / stakeholder approval','Client approval',1],['lock','Final approved version locked','Version locked',1]]],
+    ['Publish',[['cap','Caption and hashtags written','Caption & tags'],['plat','Platform and publish date confirmed','Platform & date']]]
+  ]},
+  graphic:{label:'Graphic (Static Image)',groups:[
+    ['Technical',[['master','Master file','Master file'],['r11','Resized 1:1','1:1'],['r45','Resized 4:5','4:5'],['r169','Resized 16:9','16:9'],['ratio','Each ratio checked individually (not just resized)','Each ratio',1],['crop','Key text clear of crop / profile grid','Crop safe'],['read','Readable at phone size','Phone legible'],['sharp','Images sharp, undistorted, clean edges','Sharp & clean'],['alt','Alt text written','Alt text'],['src','Source file organized and fonts included','Source file']]],
+    ['Cards & Branding',[['proof','Copy proofread','Proofread',1],['names','Names, dates and handles verified','Names & handles'],['links','Links / QR codes tested','Links / QR'],['lic','Fonts and images licensed; correct logo version','Licensing & logo',1],['disc','Required disclosures and rights confirmed','Disclosures'],['brand','Brand and legal check','Brand & legal']]],
+    ['Sign-off',[['client','Client / stakeholder approval','Client approval',1],['lock','Final approved version locked','Version locked',1]]],
+    ['Publish',[['cap','Caption written','Caption'],['plat','Platform and publish date confirmed','Platform & date']]]
+  ]}
+};
+const ASSETS=['Renders','PNGs','PSDs or PSBs','Key art','Logos','Photos','Fonts','Video footage','Audio / music license','Talent / likeness approval'];
+const COLS=[['wait','Request','Confirm client assets, then send to production'],['prod','In production','Being made. Submit for QA when it’s ready for review'],['qa','In QA','Final check under way'],['ready','Ready to publish','Every check done, no open flags'],['pub','Published','']];
+const BR={pass:['Pass','1'],na:['Not needed','2'],flag:['Flag','3']};
+
+const gcache={};
+function groups(p){const k=p.type in T?p.type:'short';return gcache[k]||(gcache[k]=T[k].groups.map(([name,items])=>({name,items:items.map(([id,label,short,must])=>({id,label,short,must:!!must}))})))}
+function hash(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
+function spots(p,g){const std=g.items.filter(i=>!i.must);const k=std.length>=4?2:std.length>=2?1:0;return new Set(std.map(i=>[hash(p.id+'|'+g.name+'|'+i.id),i.id]).sort((a,b)=>a[0]-b[0]).slice(0,k).map(x=>x[1]))}
+function qs(p){let total=0,done=0,flags=0;for(const g of groups(p))for(const i of g.items){total++;const s=p.qa[i.id]?.s;if(s==='flag')flags++;else if(s)done++}return{total,done,flags,left:total-done-flags}}
+const missing=p=>p.assets.filter(a=>!a.have);
+function col(p){if(p.published)return'pub';const q=qs(p);if(p.sentQA||q.done||q.flags)return!q.left&&!q.flags?'ready':'qa';return p.prod?'prod':'wait'}
+function gstat(p,g,sp){let done=0,rest=0,req=0,flags=0;const who=new Set();for(const i of g.items){const r=p.qa[i.id];if(r?.s){who.add(r.by);if(r.s==='flag')flags++;else done++}else if(i.must||sp.has(i.id))req++;else rest++}return{done,rest,req,flags,who:[...who],can:!req&&!flags&&rest>0,clear:done===g.items.length}}
+function when(t){if(!t)return'';const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString([],{day:'numeric',month:'short'})}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function norm(v){const p=JSON.parse(JSON.stringify(v||{}));p.qa=p.qa&&typeof p.qa==='object'?p.qa:{};p.assets=Array.isArray(p.assets)?p.assets:[];p.name=String(p.name||'Untitled post');if(!(p.type in T))p.type='short';return p}
+
+/* ---------- state & storage ---------- */
+let posts=[],mode='loading',db=null,user=null,me='me',dirty=false;
+const names={};
+const ui={open:null,tab:'req',q:'',ft:'',flagged:false,brush:'pass',sel:null,flagFor:null,confirmDel:false,pop:{},just:null};
+const get=id=>posts.find(p=>p.id===id);
+function nameOf(id){if(!id||id==='me'||id===me)return'You';return names[id]||'Teammate'}
+function fullName(id){if(!id||id==='me')return'me';return names[id]||(id===me?'me':'a teammate')}
+async function resolveNames(){if(!user)return;const ids=new Set([me]);for(const p of posts)for(const k in p.qa)ids.add(p.qa[k].by);const need=[...ids].filter(i=>i&&i!=='me'&&!(i in names));if(!need.length)return;for(const i of need)names[i]='';try{const ps=await user.profiles(need);for(const i of need)names[i]=ps?.[i]?.name||'';render()}catch(e){}}
+
+const LK='post-qa-board-v1';
+function readLocal(){try{return(JSON.parse(localStorage.getItem(LK)||'[]')||[]).map(norm)}catch(e){return[]}}
+function writeLocal(){try{localStorage.setItem(LK,JSON.stringify(posts))}catch(e){}}
+const writing={},pending={};
+function save(p,quiet){p.upd=Date.now();if(mode==='db'){pending[p.id]=JSON.parse(JSON.stringify(p));flush(p.id)}else writeLocal();quiet?renderBoard():render()}
+const refused=e=>/not_granted|not_writer|permission|denied|forbidden/i.test(String(e?.code||'')+' '+String(e?.message||''));
+async function flush(id){if(writing[id]||!pending[id])return;const d=pending[id];delete pending[id];writing[id]=1;try{await db.doc('posts/'+id).set(d)}catch(e){if(refused(e)){writing[id]=0;sandbox();return}toast("Couldn't save that change. Check your connection and try again.")}writing[id]=0;if(pending[id])flush(id)}
+async function removePost(id){posts=posts.filter(p=>p.id!==id);if(mode==='db'){try{await db.doc('posts/'+id).delete()}catch(e){if(refused(e))sandbox();else toast("Couldn't delete it. Try again.")}}else writeLocal();render()}
+
+const MSG={
+  local:"Saving in this browser only right now. Teammates won't see these posts.",
+  test:"Test version. Anything you add is saved in this browser only, so try whatever you like.",
+  sandbox:"Test copy. You can't change the shared board, so anything you add is saved in this browser only."
+};
+let unsub=null;
+function goLocal(why){if(mode!=='loading')return;mode='local';posts=readLocal();$('#mode').textContent=MSG[why]||MSG.local;render()}
+function sandbox(){if(mode!=='db')return;try{unsub&&unsub()}catch(e){}mode='local';for(const k in pending)delete pending[k];writeLocal();$('#mode').textContent=MSG.sandbox;render()}
+const loadTimer=setTimeout(goLocal,10000);
+(async()=>{
+  const C=window.claude;
+  if(!C||!C.use){clearTimeout(loadTimer);goLocal('test');return}
+  try{db=await C.use('db')}catch(e){db=null}
+  if(!db){clearTimeout(loadTimer);goLocal('test');return}
+  try{user=await C.use('user');if(user){const id=await user.id();if(id)me=id}}catch(e){user=null}
+  try{if(user&&(await user.can('data.write'))===false){clearTimeout(loadTimer);goLocal('sandbox');return}}catch(e){}
+  let first=true;
+  const onErr=()=>{clearTimeout(loadTimer);if(mode==='loading')goLocal()};
+  try{
+    unsub=db.collection('posts').onSnapshot(snap=>{
+      if(mode==='local'&&$('#mode').textContent===MSG.sandbox)return;
+      clearTimeout(loadTimer);
+      const wasLocal=mode==='local';mode='db';
+      const byId={};for(const p of posts)byId[p.id]=p;
+      posts=snap.docs.map(d=>{const v=norm(d.data());v.id=v.id||d.id;return(pending[v.id]||writing[v.id])&&byId[v.id]?byId[v.id]:v});
+      if(first){first=false;const local=readLocal();const m=$('#mode');
+        if(local.length&&!local.every(l=>posts.some(p=>p.id===l.id))){m.innerHTML=`<span>${local.length} post${local.length>1?'s are':' is'} saved only in this browser.</span><button class="btn" data-a="move">Move to the board</button>`}
+        else m.textContent=wasLocal?'Connected. Changes now save to the board.':'';}
+      render();resolveNames();
+    },onErr);
+  }catch(e){onErr()}
+})();
+
+/* ---------- render ---------- */
+function visible(p){if(ui.ft&&p.type!==ui.ft)return false;if(ui.flagged&&!qs(p).flags)return false;if(ui.q){const s=(p.name+' '+(p.notes||'')).toLowerCase();if(!s.includes(ui.q.toLowerCase()))return false}return true}
+function render(){renderBoard();renderDrawer()}
+function renderBoard(){
+  const c={wait:0,prod:0,qa:0,ready:0,pub:0,flag:0};for(const p of posts){c[col(p)]++;if(qs(p).flags)c.flag++}
+  $('#stats').innerHTML=COLS.slice(0,4).map(([k,l])=>`<button class="stat" data-a="jump" data-c="${k}"><b>${c[k]}</b><span>${l}</span></button>`).join('')+`<button class="stat fl${ui.flagged?' on':''}" data-a="flagged" aria-pressed="${ui.flagged}"><b>${c.flag}</b><span>Flagged${ui.flagged?' · showing only these':''}</span></button>`;
+  if(mode==='loading')return;
+  $('#empty').hidden=posts.length>0;
+  const vis=posts.filter(visible);
+  $('#board').innerHTML=COLS.map(([k,l,h])=>{
+    let list=vis.filter(p=>col(p)===k);
+    list.sort(k==='pub'?(a,b)=>(b.pubAt||0)-(a.pubAt||0):(a,b)=>(a.created||0)-(b.created||0));
+    return `<section class="col" id="col-${k}" aria-label="${l}"><h2>${l}<small>${list.length}</small></h2>${h?`<p class="hint">${h}</p>`:''}${list.length?list.map(card).join(''):'<div class="none">Nothing here</div>'}</section>`}).join('');
+}
+function card(p){
+  const q=qs(p),m=missing(p),c=col(p);
+  let act='';
+  if(c==='wait')act=m.length?`<button class="btn" data-a="ask" data-id="${p.id}">Copy client ask</button>`:`<button class="btn blue" data-a="toprod" data-id="${p.id}">Send to production</button>`;
+  else if(c==='prod')act=`<button class="btn blue" data-a="toqa" data-id="${p.id}">Submit for QA</button>`;
+  else if(c==='qa')act=q.left?`<button class="btn blue" data-a="openqa" data-id="${p.id}">${q.done?'Continue':'Start'} check · ${q.left} left</button>`:`<button class="btn" data-a="openqa" data-id="${p.id}">Review ${q.flags} flag${q.flags>1?'s':''}</button>`;
+  else if(c==='ready')act=`<button class="btn pri" data-a="pub" data-id="${p.id}">Mark published</button>`;
+  const mt=c==='qa'||c==='ready'||(c==='prod'&&q.done)?`<div class="mtiles" aria-label="QA ${q.done} of ${q.total} done">${groups(p).flatMap(g=>g.items).map(i=>`<i class="${p.qa[i.id]?.s||''}"></i>`).join('')}</div><div class="sm">QA ${q.done}/${q.total}</div>`:'';
+  return `<article class="pc${q.flags?' fl':''}" data-open="${p.id}" tabindex="0" aria-label="Open ${esc(p.name)}">
+    <h3>${esc(p.name)}</h3>
+    <div class="meta"><span class="pill">${p.type==='graphic'?'Graphic':'Short-form'}</span>${c==='wait'?(m.length?`<span class="pill o">Waiting on client · ${m.length} missing</span>`:'<span class="pill okp">All assets in</span>'):m.length&&c!=='pub'?`<span class="pill o">${m.length} client asset${m.length>1?'s':''} missing</span>`:''}${q.flags?`<span class="pill r">${I.flag} ${q.flags} flag${q.flags>1?'s':''}</span>`:''}${p.example?'<span class="pill o">Example</span>':''}</div>
+    ${mt}${c==='pub'&&p.pubAt?`<div class="sm">Published ${when(p.pubAt)}</div>`:''}
+    ${act}</article>`;
+}
+function typing(){const a=document.activeElement;return a&&$('#drawer').contains(a)&&a.matches('textarea,input')}
+function renderDrawer(){
+  const host=$('#drawer'),p=get(ui.open);
+  if(!p){host.hidden=true;$('#scrim').hidden=true;host.innerHTML='';return}
+  if(typing()){dirty=true;return}
+  dirty=false;
+  const k=document.activeElement?.dataset?.k;
+  const body=host.querySelector('.dbody'),top=body?body.scrollTop:0;
+  const q=qs(p),a=p.assets,have=a.filter(x=>x.have).length;
+  host.hidden=false;$('#scrim').hidden=false;
+  host.innerHTML=`<div class="dh">
+    <div class="row" style="flex-wrap:nowrap"><input class="nm" id="pname" value="${esc(p.name)}" aria-label="Post name"><button class="ib" data-a="close" data-k="close" aria-label="Close">${I.x}</button></div>
+    <div class="sm">${T[p.type].label} · ${COLS.find(c=>c[0]===col(p))[1]}${p.created?` · added ${when(p.created)}`:''}</div>
+    <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="${ui.tab==='req'}" data-a="tab" data-v="req" data-k="t-req">1. Request · ${have}/${a.length}</button><button class="tab" role="tab" aria-selected="${ui.tab==='prod'}" data-a="tab" data-v="prod" data-k="t-prod">2. Production${p.prod?' ✓':''}</button><button class="tab" role="tab" aria-selected="${ui.tab==='qa'}" data-a="tab" data-v="qa" data-k="t-qa">3. Final check · ${q.done}/${q.total}${q.flags?` · ${q.flags} flagged`:''}</button></div>
+  </div><div class="dbody">${ui.tab==='qa'?qaTab(p):ui.tab==='prod'?prodTab(p):reqTab(p)}</div>`;
+  if(body&&ui.keepScroll)host.querySelector('.dbody').scrollTop=top;
+  ui.keepScroll=false;ui.pop={};ui.just=null;
+  if(k){const el=host.querySelector(`[data-k="${CSS.escape(k)}"]`);if(el)el.focus({preventScroll:true})}
+  if(ui.flagFor){const t=$('#flNote');if(t)t.focus({preventScroll:true})}
+}
+function reqTab(p){
+  const a=p.assets,m=missing(p),removed=ASSETS.filter(n=>!a.some(x=>x.n===n));
+  return `<label class="fld" for="pnotes">What did the client ask for?</label><textarea id="pnotes" rows="4" placeholder="Paste the request, links and references">${esc(p.notes||'')}</textarea>
+  <div class="sec"><h3>Needed from client</h3><p class="sm" style="margin:4px 0 0">Tap each asset once you have it. Remove anything this request doesn't need.</p>
+  <div class="chips">${a.map((x,i)=>`<div class="chip${x.have?' on':''}"><button class="cb" data-a="asset" data-i="${i}" data-k="as-${i}" aria-pressed="${!!x.have}"><span class="dot">${x.have?I.check:''}</span>${esc(x.n)}</button><button class="cx" data-a="unasset" data-i="${i}" aria-label="Not needed: ${esc(x.n)}">${I.x}</button></div>`).join('')}</div>
+  ${removed.length?`<div class="readd"><span class="sm">Not needed for this one:</span>${removed.map(n=>`<button class="mini" data-a="readd" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>`:''}
+  <form class="addrow" id="addAsset"><input class="txt" id="newAsset" autocomplete="off" placeholder="Add another asset" aria-label="Add another asset"><button class="btn" type="submit">Add</button></form>
+  <div class="ask${m.length?'':' ok'}">${m.length?`<p><b>Still to ask the client for:</b> ${esc(m.map(x=>x.n).join(', '))}</p><button class="btn" data-a="ask" data-id="${p.id}" data-k="ask">Copy message</button>`:`<p><b>Everything is in.</b> Production can start.</p>`}</div></div>
+  ${p.prod?`<div class="next"><span class="sm">Sent to production by ${esc(nameOf(p.prod.by))} · ${when(p.prod.at)}</span><button class="btn" data-a="tab" data-v="prod">Open production</button></div>`
+  :`<div class="gate"><h3>Confirm the request</h3><p class="sm">Check that the brief above is what the client asked for and the assets are in, then hand it to production.</p>
+    ${m.length&&ui.confirmProd?`<p class="red" style="margin:0">${m.length} asset${m.length>1?'s are':' is'} still missing: ${esc(m.map(x=>x.n).join(', '))}. Send it anyway?</p><div class="row"><button class="btn pri" data-a="toprod" data-force="1" data-k="toprod">Yes, send to production</button><button class="btn" data-a="noprod">Not yet</button></div>`
+    :`<button class="btn ${m.length?'':'blue'}" data-a="toprod" data-k="toprod">${m.length?`Send to production · ${m.length} still missing`:'Confirm and send to production'}</button>`}</div>`}
+  <div class="del">${ui.confirmDel?`<span>Delete this post for everyone?</span><button class="btn pri" data-a="delyes">Delete</button><button class="btn" data-a="delno" data-k="delno">Keep it</button>`:`<button class="mini" data-a="del" data-k="del">Delete post</button>`}</div>`;
+}
+function prodTab(p){
+  const a=p.assets,got=a.filter(x=>x.have),m=missing(p),c=col(p);
+  if(!p.prod)return `<div class="gate"><h3>Not in production yet</h3><p class="sm">Confirm the request and the client assets first. Production starts from the Request tab.</p><button class="btn blue" data-a="tab" data-v="req" data-k="go-req">Go to Request</button></div>`;
+  return `<p class="sm" style="margin:0 0 14px">Sent to production by ${esc(nameOf(p.prod.by))} · ${when(p.prod.at)}</p>
+  <div class="brief"><h3>Confirmed brief</h3>${p.notes?`<p style="white-space:pre-wrap;margin:6px 0 0">${esc(p.notes)}</p>`:'<p class="sm" style="margin:6px 0 0">No brief was written down on the Request tab.</p>'}
+  <div class="chips" style="margin-top:12px">${got.map(x=>`<span class="pill okp">${I.check} ${esc(x.n)}</span>`).join('')}${m.map(x=>`<span class="pill r">Missing: ${esc(x.n)}</span>`).join('')}</div></div>
+  <div class="sec"><label class="fld" for="prodnotes">Production notes</label><textarea id="prodnotes" rows="4" placeholder="Who's on it, draft links, decisions along the way">${esc(p.prodNotes||'')}</textarea></div>
+  ${p.sentQA||c==='qa'||c==='ready'||c==='pub'?`<div class="next"><span class="sm">Submitted for QA${p.qaSub?` by ${esc(nameOf(p.qaSub.by))} · ${when(p.qaSub.at)}`:''}</span><button class="btn" data-a="tab" data-v="qa">Open final check</button></div>`
+  :`<div class="gate"><h3>Ready for review?</h3><p class="sm">When the ${p.type==='graphic'?'graphic':'video'} is finished and exported, submit it so the final check can start.</p><div class="row"><button class="btn blue" data-a="toqa" data-id="${p.id}" data-k="toqa">Submit for QA</button><button class="mini" data-a="unprod">Back to request</button></div></div>`}`;
+}
+function stateWord(s){return s==='pass'?'passed':s==='na'?'not needed':s==='flag'?'flagged':'not checked'}
+function qaTab(p){
+  const q=qs(p),c=col(p),gs=groups(p);
+  if(!p.sentQA&&!q.done&&!q.flags)return `<div class="gate"><h3>Not submitted for QA yet</h3><p class="sm">The final check opens once the finished ${p.type==='graphic'?'graphic':'video'} is submitted from Production.</p>${p.prod?`<button class="btn blue" data-a="toqa" data-id="${p.id}" data-k="toqa">Submit for QA now</button>`:`<button class="btn" data-a="tab" data-v="req">Go to Request</button>`}</div>`;
+  let h=`<div class="score"><div><span class="big">${q.done}/${q.total}</span> <span class="sm">done${q.flags?` · <span class="red">${q.flags} flagged</span>`:''}</span></div><button class="btn" data-a="report" data-k="report">Copy QA report</button></div>
+  <div class="badges">${gs.map(g=>{const st=gstat(p,g,spots(p,g));return `<span class="badge${st.clear?' on':''}">${st.clear?I.check:''}${g.name}</span>`}).join('')}</div>
+  <div class="brushes" role="radiogroup" aria-label="What a tap does">${Object.entries(BR).map(([k,[l,key]])=>`<button class="br" role="radio" aria-checked="${ui.brush===k}" data-a="brush" data-v="${k}" data-k="br-${k}"><span class="sw ${k}"></span>${l} <kbd>${key}</kbd></button>`).join('')}</div>
+  <p class="thint">Tapping a square marks it <b>${BR[ui.brush][0].toLowerCase()}</b>. Tap it again to undo. <span class="pill must">Must</span> and <span class="pill spot">Spot</span> squares are done one at a time; after that, <b>Clear the rest</b> finishes the section.</p>`;
+  for(const g of gs){
+    const sp=spots(p,g),st=gstat(p,g,sp);
+    const by=st.who.length?` · ${st.who.map(w=>esc(nameOf(w))).filter((v,i,a)=>a.indexOf(v)===i).join(', ')}`:'';
+    let right='';
+    if(st.rest)right=`<button class="btn" data-a="rest" data-g="${esc(g.name)}" data-k="rest-${esc(g.name)}"${st.can?'':' disabled'}>Clear the rest · ${st.rest}</button>`;
+    else if(st.clear)right=`<span class="pill" style="background:rgba(255,255,255,.22);color:inherit">${I.check} Cleared</span>`;
+    h+=`<section class="tg${st.clear?' clear':''}${ui.just===g.name?' just':''}"><div class="gh"><div><h3>${g.name}</h3><small>${st.done}/${g.items.length}${by}</small></div>${right}</div><div class="tiles">`;
+    g.items.forEach(i=>{
+      const r=p.qa[i.id]||{},s=r.s||'',spot=sp.has(i.id),d=ui.pop[i.id];
+      h+=`<button class="tile ${s}${i.must?' must':''}${spot?' spot':''}${d!==undefined?' pop':''}${ui.sel===i.id?' sel':''}"${d?` style="--d:${d}ms"`:''} data-a="tile" data-i="${i.id}" data-k="tl-${i.id}" aria-label="${esc(i.label)}: ${stateWord(s)}${i.must?'. Must check':''}${spot?'. Spot check':''}" title="${esc(i.label)}"><span class="tic">${s==='pass'?I.check:s==='flag'?I.flag:s==='na'?I.dash:''}</span>${i.must?'<span class="tb">Must</span>':spot?'<span class="tb sp">Spot</span>':''}<span class="tl">${esc(i.short)}</span></button>`;
+    });
+    h+=`</div>${st.rest&&!st.can?`<p class="gwarn">${st.flags?'Fix the flagged square':'Do the Must and Spot squares'} to unlock Clear the rest.</p>`:''}</section>`;
+  }
+  const all=gs.flatMap(g=>g.items),flags=all.filter(i=>p.qa[i.id]?.s==='flag');
+  if(flags.length)h+=`<div class="sec" style="margin-top:6px"><h3>Open flags</h3>${flags.map(i=>{const r=p.qa[i.id];return `<div class="frow"><div><b>${esc(i.label)}</b><div class="fnote">${esc(r.note)}</div><div class="sm">Flagged by ${esc(nameOf(r.by))} · ${when(r.at)}</div></div><button class="btn" data-a="fixed" data-i="${i.id}" data-k="fx-${i.id}">Fixed</button></div>`}).join('')}</div>`;
+  h+=`<div class="sec"><label class="fld" for="qnotes">Review notes</label><textarea id="qnotes" rows="3" placeholder="Anything the next reviewer should know">${esc(p.qnotes||'')}</textarea></div>`;
+  if(c==='ready')h+=`<div class="next"><span><b>All checks done.</b> Ready to go out.</span><button class="btn pri" data-a="pub" data-id="${p.id}" data-k="pub">Mark published</button></div>`;
+  else if(c==='pub')h+=`<div class="next"><span>Published ${when(p.pubAt)}</span><button class="btn" data-a="unpub" data-k="unpub">Move back to Ready</button></div>`;
+  else if(!q.done&&!q.flags)h+=`<div class="next"><span class="sm">Submitted by mistake?</span><button class="mini" data-a="unqa">Back to production</button></div>`;
+  h+=`<div class="detail" aria-live="polite">${detail(p,all)}</div>`;
+  return h;
+}
+function detail(p,all){
+  const i=all.find(x=>x.id===(ui.flagFor||ui.sel));
+  if(ui.flagFor&&i)return `<form id="flagForm" style="display:grid;gap:8px"><label class="fld" for="flNote" style="margin:0">What needs fixing in “${esc(i.short)}”?</label><textarea id="flNote" rows="2" placeholder="e.g. Card back shown upside down at 0:07"></textarea><div class="row"><button class="btn pri" type="submit">Save flag</button><button class="btn" type="button" data-a="cancelflag">Cancel</button></div></form>`;
+  if(!i)return `<span class="sm">Tap a square to check it. Its full wording, and who checked it, shows here.</span>`;
+  const r=p.qa[i.id]||{};
+  return `<div><b>${esc(i.label)}</b></div><div class="sm">${r.s?`${r.s==='pass'?(r.batch?'Passed with Clear the rest':'Passed'):r.s==='na'?'Marked not needed':'Flagged'} by ${esc(nameOf(r.by))} · ${when(r.at)}`:'Not checked yet'}${r.s==='pass'&&r.fixed?` · was flagged: ${esc(r.fixed)}`:''}</div>${r.s==='flag'?`<div class="fnote">${esc(r.note)}</div>`:''}`;
+}
+
+/* ---------- actions ---------- */
+function stamp(extra){return Object.assign({by:me,at:Date.now()},extra)}
+function askMsg(p){const m=missing(p);return `Hi! To get started on "${p.name}", could you send over the following?\n${m.map(x=>'• '+x.n).join('\n')}\n\nThanks!`}
+function report(p){
+  const q=qs(p),L=[`QA report: ${p.name} (${T[p.type].label})`,`${q.done}/${q.total} checks done${q.flags?`, ${q.flags} flagged`:''}`];
+  for(const g of groups(p)){let one=0,bat=0;const who=new Set(),fl=[],open=[],na=[];
+    for(const i of g.items){const r=p.qa[i.id];if(!r?.s){open.push(i.label);continue}who.add(fullName(r.by));if(r.s==='flag')fl.push(`${i.label}: ${r.note}`);else if(r.s==='na')na.push(i.label);else if(r.batch)bat++;else one++}
+    L.push('',`${g.name}: ${one} checked one by one${bat?`, ${bat} passed with Clear the rest`:''}${na.length?`, ${na.length} not needed`:''}${who.size?` (by ${[...who].join(', ')})`:''}`);
+    if(na.length)L.push(`  Not needed: ${na.join('; ')}`);
+    fl.forEach(f=>L.push(`  FLAG: ${f}`));if(open.length)L.push(`  Not checked yet: ${open.join('; ')}`)}
+  const m=missing(p);L.push('',m.length?`Client assets still missing: ${m.map(x=>x.n).join(', ')}`:'Client assets: all received');
+  if(p.prod)L.push(`Sent to production by ${fullName(p.prod.by)}, ${new Date(p.prod.at).toLocaleString()}`);
+  if(p.qaSub)L.push(`Submitted for QA by ${fullName(p.qaSub.by)}, ${new Date(p.qaSub.at).toLocaleString()}`);
+  if(p.qnotes)L.push('',`Review notes: ${p.qnotes}`);return L.join('\n');
+}
+async function copy(t,msg){try{await navigator.clipboard.writeText(t);toast(msg||'Copied')}catch(e){$('#copyTxt').value=t;$('#copyDlg').hidden=false;$('#copyTxt').select()}}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2800)}
+function openPost(id,tab){const p=get(id);if(!p)return;flushNotes();ui.open=id;const c=col(p);ui.tab=tab||(c==='wait'?'req':c==='prod'?'prod':'qa');ui.sel=null;ui.flagFor=null;ui.confirmDel=false;ui.confirmProd=false;render();$('#drawer [data-k=close]')?.focus()}
+function closeDrawer(){flushNotes();const id=ui.open;ui.open=null;ui.flagFor=null;ui.confirmDel=false;render();const el=id&&document.querySelector(`[data-open="${CSS.escape(id)}"]`);if(el)el.focus()}
+function openNew(){$('#dlg').hidden=false;$('#nName').value='';$('#nNotes').value='';$('#nTypeS').checked=true;$('#nName').focus()}
+function closeNew(){$('#dlg').hidden=true}
+function newPost(name,type,notes,extra){return Object.assign({id:uid(),name,type,created:Date.now(),notes:notes||'',assets:ASSETS.map(n=>({n,have:false})),qa:{},sentQA:false,published:false},extra)}
+function addExamples(){
+  const a=newPost('Example: Champion deck tech short','short','Client wants a 30–45s breakdown of the new aggro list. Cut for TikTok, Reels and Shorts plus a 16:9 YouTube version.',{example:true});
+  a.assets=[{n:'Renders',have:true},{n:'PSDs or PSBs',have:false},{n:'Key art',have:true},{n:'Logos',have:true},{n:'Video footage',have:false}];
+  const d=newPost('Example: Card spotlight reel','short','Spotlight on one new card: art, text and a quick play example. 20s vertical, plus 16:9.',{example:true,prod:stamp(),created:Date.now()+3,prodNotes:'First cut due Friday. Draft link goes here.'});
+  d.assets=[{n:'Renders',have:true},{n:'Key art',have:true},{n:'Logos',have:true},{n:'Video footage',have:true}];
+  const b=newPost('Example: Set reveal teaser','short','Teaser for the next set reveal, 15s.',{example:true,sentQA:true,prod:stamp(),qaSub:stamp(),created:Date.now()+1});
+  b.assets=[{n:'Key art',have:true},{n:'Logos',have:true},{n:'Renders',have:true}];
+  ['v916','v169','ver','cover','hook','alic','int'].forEach(k=>b.qa[k]=stamp({s:'pass'}));b.qa.dom=stamp({s:'na'});b.qa.cards=stamp({s:'flag',note:'Card back shown instead of the front at 0:07'});
+  const c=newPost('Example: Tournament results graphic','graphic','Top 8 results graphic for socials.',{example:true,sentQA:true,prod:stamp(),qaSub:stamp(),created:Date.now()+2});
+  c.assets=[{n:'Logos',have:true},{n:'Photos',have:true},{n:'Fonts',have:true}];
+  for(const g of groups(c))for(const i of g.items)c.qa[i.id]=stamp({s:i.id==='r169'||i.id==='links'?'na':'pass'});
+  [a,d,b,c].forEach(p=>{posts.push(p);save(p)});toast('Added 4 example posts. Delete them any time from the Request tab.');
+}
+let nt;function debSave(){clearTimeout(nt);nt=setTimeout(flushNotes,600)}
+function flushNotes(){clearTimeout(nt);const p=get(ui.open);if(!p)return;let ch=false;for(const [id,f] of [['pnotes','notes'],['qnotes','qnotes'],['prodnotes','prodNotes']]){const el=document.getElementById(id);if(el&&el.value!==(p[f]||'')){p[f]=el.value;ch=true}}if(ch)save(p,true)}
+
+/* Change QA state, then light up anything that just got cleared */
+function mutate(p,fn){
+  const gs=groups(p),before=gs.map(g=>gstat(p,g,spots(p,g)).clear),wasReady=col(p)==='ready';
+  fn();
+  gs.forEach((g,n)=>{if(!before[n]&&gstat(p,g,spots(p,g)).clear)ui.just=g.name});
+  ui.keepScroll=true;save(p);
+  if(!wasReady&&col(p)==='ready'){celebrate();toast('Every check done. Ready to publish.')}
+  else if(ui.just)toast(`${ui.just} cleared`);
+}
+function celebrate(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const c=document.createElement('div');c.className='confetti';
+  const cols=['#e0115f','#1d3fd0','#8aa3ff','#ffffff','#ff7aa9'];
+  c.innerHTML=Array.from({length:40},(_,i)=>`<i style="left:${Math.random()*100}%;background:${cols[i%5]};--x:${(Math.random()-.5)*200}px;--r:${Math.random()*720-360}deg;animation-delay:${Math.random()*.3}s"></i>`).join('');
+  document.body.appendChild(c);setTimeout(()=>c.remove(),2000);
+}
+function tap(p,id){
+  const r=p.qa[id],br=ui.brush;ui.sel=id;
+  if(br==='flag'){if(r?.s==='flag')mutate(p,()=>{delete p.qa[id];ui.pop[id]=0});else{ui.flagFor=id;ui.keepScroll=true;renderDrawer()}return}
+  ui.flagFor=null;
+  mutate(p,()=>{if(r?.s===br)delete p.qa[id];else if(r?.s==='flag'&&br==='pass')p.qa[id]=stamp({s:'pass',fixed:r.note});else p.qa[id]=stamp({s:br});ui.pop[id]=0});
+}
+
+function act(a,b){
+  const p=get(b.dataset.id||ui.open);
+  switch(a){
+    case'new':openNew();return;
+    case'cancelnew':closeNew();return;
+    case'closecopy':$('#copyDlg').hidden=true;return;
+    case'examples':addExamples();return;
+    case'flagged':ui.flagged=!ui.flagged;renderBoard();return;
+    case'jump':{const el=$('#col-'+b.dataset.c);if(el)el.scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'});return}
+    case'move':{const local=readLocal().filter(l=>!posts.some(p=>p.id===l.id));local.forEach(l=>{posts.push(l);save(l)});try{localStorage.removeItem(LK)}catch(e){}$('#mode').textContent='';toast(`Moved ${local.length} post${local.length>1?'s':''} to the board`);return}
+  }
+  if(!p)return;
+  switch(a){
+    case'close':closeDrawer();break;
+    case'tab':flushNotes();ui.tab=b.dataset.v;ui.flagFor=null;ui.confirmDel=false;ui.confirmProd=false;renderDrawer();$('#drawer .dbody')?.scrollTo(0,0);break;
+    case'openqa':openPost(p.id,'qa');break;
+    case'ask':copy(askMsg(p),'Message copied. Paste it to the client.');break;
+    case'toprod':{if(missing(p).length&&!b.dataset.force&&ui.open===p.id){ui.confirmProd=true;renderDrawer();break}ui.confirmProd=false;p.prod=stamp();save(p);toast('Sent to production');if(ui.open===p.id){ui.tab='prod';renderDrawer()}break}
+    case'unqa':p.sentQA=false;delete p.qaSub;ui.tab='prod';save(p);toast('Moved back to production');break;
+    case'noprod':ui.confirmProd=false;renderDrawer();break;
+    case'unprod':delete p.prod;ui.tab='req';save(p);toast('Moved back to Request');break;
+    case'toqa':if(!p.prod)p.prod=stamp();p.sentQA=true;p.qaSub=stamp();save(p);toast('Submitted for QA');if(ui.open===p.id){ui.tab='qa';renderDrawer()}break;
+    case'pub':p.published=true;p.pubAt=Date.now();save(p);toast('Marked published');break;
+    case'unpub':p.published=false;save(p);break;
+    case'asset':{const x=p.assets[+b.dataset.i];if(x){x.have=!x.have;save(p)}break}
+    case'unasset':p.assets.splice(+b.dataset.i,1);save(p);break;
+    case'readd':p.assets.push({n:b.dataset.n,have:false});save(p);break;
+    case'brush':ui.brush=b.dataset.v;ui.flagFor=null;ui.keepScroll=true;renderDrawer();break;
+    case'tile':tap(p,b.dataset.i);break;
+    case'fixed':{const id=b.dataset.i,r=p.qa[id];ui.sel=id;mutate(p,()=>{p.qa[id]=stamp({s:'pass',fixed:r?.note||''});ui.pop[id]=0});break}
+    case'cancelflag':ui.flagFor=null;ui.keepScroll=true;renderDrawer();break;
+    case'rest':{const g=groups(p).find(x=>x.name===b.dataset.g);if(!g)break;const sp=spots(p,g),t=Date.now();let n=0;mutate(p,()=>{for(const i of g.items)if(!i.must&&!sp.has(i.id)&&!p.qa[i.id]?.s){p.qa[i.id]={s:'pass',by:me,at:t,batch:true};ui.pop[i.id]=n*60;n++}});break}
+    case'report':flushNotes();copy(report(p),'QA report copied');break;
+    case'del':ui.confirmDel=true;renderDrawer();break;
+    case'delno':ui.confirmDel=false;renderDrawer();break;
+    case'delyes':ui.confirmDel=false;ui.open=null;removePost(p.id);toast('Post deleted');break;
+  }
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(b){if(!b.disabled)act(b.dataset.a,b);return}
+  const o=e.target.closest('[data-open]');if(o){openPost(o.dataset.open);return}
+  if(e.target.id==='scrim')closeDrawer();
+  if(e.target.id==='dlg')closeNew();
+  if(e.target.id==='copyDlg')$('#copyDlg').hidden=true;
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target;document.activeElement?.blur?.();
+  if(f.id==='newForm'){const name=$('#nName').value.trim();if(!name){$('#nName').focus();return}const p=newPost(name,document.querySelector('input[name=nType]:checked').value,$('#nNotes').value.trim());posts.push(p);closeNew();save(p);openPost(p.id,'req');return}
+  const p=get(ui.open);if(!p)return;
+  if(f.id==='addAsset'){const v=$('#newAsset').value.trim();if(v){p.assets.push({n:v,have:false});save(p)}setTimeout(()=>$('#newAsset')?.focus());return}
+  if(f.id==='flagForm'){const t=$('#flNote'),v=t.value.trim();if(!v){t.focus();return}const id=ui.flagFor;ui.flagFor=null;mutate(p,()=>{p.qa[id]=stamp({s:'flag',note:v});ui.pop[id]=0});setTimeout(()=>document.querySelector(`[data-k="tl-${id}"]`)?.focus({preventScroll:true}))}
+});
+const NOTES=['pnotes','qnotes','prodnotes'];
+document.addEventListener('input',e=>{const id=e.target.id;if(NOTES.includes(id))debSave();else if(id==='q'){ui.q=e.target.value;renderBoard()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='ft'){ui.ft=t.value;renderBoard()}else if(t.id==='pname'){const p=get(ui.open),v=t.value.trim();if(p&&v&&v!==p.name){p.name=v;save(p,true)}}});
+document.addEventListener('focusout',e=>{
+  if(NOTES.includes(e.target.id))flushNotes();
+  if(!dirty)return;let done=false;
+  const go=()=>{if(done)return;done=true;setTimeout(()=>{if(dirty&&!typing()){ui.keepScroll=true;renderDrawer()}},0)};
+  document.addEventListener('click',go,{once:true});setTimeout(go,450);
+});
+function moveTile(t,key){
+  const all=[...document.querySelectorAll('#drawer .tile')],i=all.indexOf(t);let n=null;
+  if(key==='ArrowRight')n=all[i+1];else if(key==='ArrowLeft')n=all[i-1];
+  else{const r=t.getBoundingClientRect(),dn=key==='ArrowDown';const cand=all.filter(x=>{const q=x.getBoundingClientRect();return dn?q.top>r.top+4:q.top<r.top-4});
+    const rowTop=dn?Math.min(...cand.map(x=>x.getBoundingClientRect().top)):Math.max(...cand.map(x=>x.getBoundingClientRect().top));
+    n=cand.filter(x=>Math.abs(x.getBoundingClientRect().top-rowTop)<4).sort((a,b)=>Math.abs(a.getBoundingClientRect().left-r.left)-Math.abs(b.getBoundingClientRect().left-r.left))[0]}
+  if(n){n.focus();n.scrollIntoView({block:'nearest'})}
+}
+document.addEventListener('keydown',e=>{
+  const t=e.target;
+  if(e.key==='Escape'){if(!$('#copyDlg').hidden)$('#copyDlg').hidden=true;else if(!$('#dlg').hidden)closeNew();else if(ui.flagFor){ui.flagFor=null;ui.keepScroll=true;renderDrawer()}else if(ui.open)closeDrawer();return}
+  if(t.id==='flNote'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();t.form.requestSubmit();return}
+  if(ui.open&&ui.tab==='qa'&&!typing()&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+    const m={'1':'pass','2':'na','3':'flag'}[e.key];
+    if(m){e.preventDefault();ui.brush=m;ui.flagFor=null;ui.keepScroll=true;renderDrawer();return}
+    if(t.classList?.contains('tile')&&/^Arrow/.test(e.key)){e.preventDefault();moveTile(t,e.key);return}
+  }
+  if((e.key==='Enter'||e.key===' ')&&t.matches('[data-open]')){e.preventDefault();openPost(t.dataset.open)}
+});
+addEventListener('claude:export',e=>e.detail.setRows('#board',posts.map(p=>{const q=qs(p);return{'Post':p.name,'Type':T[p.type].label,'Stage':COLS.find(c=>c[0]===col(p))[1],'QA':`${q.done}/${q.total}`,'Flags':Object.entries(p.qa).filter(([,r])=>r.s==='flag').map(([,r])=>r.note).join('; '),'Missing client assets':missing(p).map(x=>x.n).join(', ')}})));
+
+const H=window.claude?.hot;
+H?.snapshot?.(()=>({ui:{open:ui.open,tab:ui.tab,q:ui.q,ft:ui.ft,flagged:ui.flagged,brush:ui.brush},dlg:$('#dlg').hidden?null:{n:$('#nName').value,t:$('#nTypeG').checked?'graphic':'short',no:$('#nNotes').value}}));
+function start(d){
+  if(d&&d.ui){Object.assign(ui,d.ui);if(!(ui.brush in BR))ui.brush='pass';$('#q').value=ui.q||'';$('#ft').value=ui.ft||''}
+  if(d&&d.dlg){$('#dlg').hidden=false;$('#nName').value=d.dlg.n||'';$('#nNotes').value=d.dlg.no||'';(d.dlg.t==='graphic'?$('#nTypeG'):$('#nTypeS')).checked=true}
+  renderBoard();
+}
+H?.ready?H.ready(start):start(H?.data??{});
+}
+</script>
+</body>
+</html>
